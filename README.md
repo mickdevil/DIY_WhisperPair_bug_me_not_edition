@@ -1,6 +1,5 @@
 # DIY-WhisperPair
-
-
+*That don't bug you with silly confirmations or legal bullshit!!*
 
 **CVE-2025-36911 Reference Implementation & Vulnerability Verification Toolkit**
 

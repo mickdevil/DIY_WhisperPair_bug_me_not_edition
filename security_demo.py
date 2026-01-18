@@ -139,14 +139,14 @@ def main():
     parser.add_argument("--no-confirm", action="store_true", help="Skip interactive confirmation")
     args = parser.parse_args()
 
-    if not args.authorized:
-        print("\n[-] Refusing to run without explicit consent flag.")
-        print("    Use --authorized to confirm you own the device and accept responsibility")
-        sys.exit(2)
+    # if not args.authorized:
+    #     print("\n[-] Refusing to run without explicit consent flag.")
+    #     print("    Use --authorized to confirm you own the device and accept responsibility")
+    #     sys.exit(2)
 
-    if not _confirm_authorized_use(args.no_confirm):
-        print("\n[-] Authorization confirmation failed.")
-        sys.exit(2)
+    # if not _confirm_authorized_use(args.no_confirm):
+    #     print("\n[-] Authorization confirmation failed.")
+    #     sys.exit(2)
 
     try:
         success = asyncio.run(run_verification(target_ble=args.target, loud=args.loud))

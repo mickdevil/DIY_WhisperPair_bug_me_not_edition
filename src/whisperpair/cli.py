@@ -1,3 +1,5 @@
+#!/bin/env python3
+
 """
 WhisperPair CLI - Interactive security research tool for Fast Pair vulnerability testing
 CVE-2025-36911 - For authorized testing only
@@ -37,13 +39,13 @@ LEGAL_WARNING = """
 [bold yellow]⚠  LEGAL WARNING[/bold yellow]
 
 This tool performs [bold]active Bluetooth operations[/bold].
-Unauthorized access to computer systems is a [bold red]criminal offence[/bold red].
+Unauthorized access to computer systems is a [bold green]criminal offence[/bold red].
 
 [bold]You MUST have:[/bold]
   • Written permission from the device owner, OR
   • Own the device yourself
 
-[dim]UK: Computer Misuse Act 1990 | US: CFAA | EU: Directive 2013/40/EU[/dim]
+[dim]UK: Computer Misuse Act 1990 | US: CFAA | EU: Directive 2013/40/EU[/dim], have fun
 """
 
 
@@ -244,17 +246,17 @@ def show_verify_menu() -> dict:
     console.print(Rule("[bold yellow]Vulnerability Verification[/bold yellow]", style="yellow"))
     console.print()
 
-    print_legal_warning()
+#    print_legal_warning()
 
-    console.print()
-    authorized = Confirm.ask(
-        "[bold]Do you confirm you own or have written authorization to test the target device?[/bold]",
-        default=False
-    )
+    # console.print()
+    # authorized = Confirm.ask(
+    #     "[bold]Do you confirm you own or have written authorization to test the target device?[/bold]",
+    #     default=False
+    # )
 
-    if not authorized:
-        console.print("[red]Authorization required. Returning to main menu.[/red]")
-        return {"cancel": True}
+    # if not authorized:
+    #     console.print("[red]Authorization required. Returning to main menu.[/red]")
+    #     return {"cancel": True}
 
     console.print()
     address = Prompt.ask("[bold]Enter target device address[/bold] [dim](e.g., AA:BB:CC:DD:EE:FF)[/dim]")
@@ -264,12 +266,12 @@ def show_verify_menu() -> dict:
         return {"cancel": True}
 
     console.print()
-    console.print("[yellow]Final confirmation required.[/yellow]")
-    confirm_text = Prompt.ask("Type [bold]'I AM AUTHORIZED'[/bold] to proceed")
+    # console.print("[yellow]Final confirmation required.[/yellow]")
+    # confirm_text = Prompt.ask("Type [bold]'I AM AUTHORIZED'[/bold] to proceed")
 
-    if confirm_text.strip() != "I AM AUTHORIZED":
-        console.print("[red]Authorization confirmation failed.[/red]")
-        return {"cancel": True}
+    # if confirm_text.strip() != "I AM AUTHORIZED":
+    #     console.print("[red]Authorization confirmation failed.[/red]")
+    #     return {"cancel": True}
 
     use_key = Confirm.ask("[bold]Do you have an AES key?[/bold]", default=False)
     aes_key = None
@@ -327,7 +329,7 @@ async def run_verify(config: dict):
         provider_info = f"[bold]Provider Address:[/bold] {result.provider_address}" if result.provider_address else "[dim]Provider address: (could not decrypt - key not provided)[/dim]"
         console.print(Panel(
             f"""
-[bold red]⚠  VULNERABLE[/bold red]
+[bold green]✓  VULNERABLE[/bold green]
 
 Device responded to Key-based Pairing Request while NOT in pairing mode.
 
@@ -338,13 +340,13 @@ Device responded to Key-based Pairing Request while NOT in pairing mode.
 [yellow]This device is vulnerable to CVE-2025-36911.[/yellow]
 [dim]An attacker could complete standard Bluetooth pairing to hijack this device.[/dim]
 """,
-            title="[bold red]Verification Result[/bold red]",
-            border_style="red",
+            title="[bold green]Verification Result[/bold green]",
+            border_style="green",
         ))
     else:
         console.print(Panel(
             f"""
-[bold green]✓  NOT VULNERABLE[/bold green]
+[bold red]⚠  NOT VULNERABLE[/bold red]
 
 Device did not respond to Key-based Pairing Request.
 
@@ -353,10 +355,9 @@ Device did not respond to Key-based Pairing Request.
 
 [dim]The device correctly ignored the pairing request (patched or not reachable).[/dim]
 """,
-            title="[bold green]Verification Result[/bold green]",
-            border_style="green",
+            title="[bold red]Verification Result[/bold red]",
+            border_style="red",
         ))
-
 
 def show_info_menu() -> dict:
     """Show device info options."""

@@ -25,6 +25,7 @@ Requires-Dist: cryptography>=42.0.0
 Requires-Dist: pycryptodome>=3.20.0
 Requires-Dist: click>=8.1.0
 Requires-Dist: rich>=13.7.0
+Requires-Dist: pyperclip>=1.8.0
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0.0; extra == "dev"
 Requires-Dist: pytest-asyncio>=0.23.0; extra == "dev"
@@ -34,13 +35,35 @@ Dynamic: license-file
 
 # DIY-WhisperPair
 
-**CVE-2025-36911 Reference Implementation for Security Researchers**
+
+
+**CVE-2025-36911 Reference Implementation & Vulnerability Verification Toolkit**
 
 [![Research](https://img.shields.io/badge/Type-Security%20Research-blue)](https://whisperpair.eu)
 [![CVE](https://img.shields.io/badge/CVE-2025--36911-red)](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-36911)
 [![Status](https://img.shields.io/badge/Disclosure-Completed-green)](https://whisperpair.eu)
 
 > **LEGAL NOTICE**: This is a security research tool. **Read [LEGAL.md](LEGAL.md) before use.** Unauthorized access to computer systems is a criminal offence.
+
+---
+
+<p align="center">
+  <img src="image.png" width="400" alt="WhisperPair Demonstration">
+</p>
+
+## What is WhisperPair?
+
+**Hijacking Bluetooth Accessories Using Google Fast Pair.**
+
+**[WhisperPair](https://whisperpair.eu) (CVE-2025-36911)** is a critical vulnerability that allows attackers to forcefully pair with flagship audio accessories **without user consent**, often in under 10 seconds.
+
+**`DIY-WhisperPair`** is a research toolkit implementing these attacks to demonstrate three key risks:
+*   **Device Hijacking**: Seizing control of audio and microphone streams by bypassing pairing mode checks.
+*   **Location Tracking**: Maliciously registering devices to Google's Find Hub Network to stalk victims.
+*   **Cross-Ecosystem Impact**: Exploiting accessories regardless of the paired phone (iOS or Android).
+
+> [!NOTE]
+> **Research Only**: This toolkit contains **Proof-of-Concept** scanners and verifiers. It does **not** include tools for active eavesdropping, persistent location tracking, or malicious payload injection. Its purpose is solely to identify vulnerable devices.
 
 ---
 
@@ -68,8 +91,7 @@ This launches an interactive menu:
   1  Scan      Discover Fast Pair devices nearby
   2  Verify    Test device vulnerability (requires authorization)
   3  Info      Get detailed device information
-  4  Learn     Understand CVE-2025-36911
-  5  Demo      View verification walkthrough
+  4  About     Learn about CVE-2025-36911
   0  Exit      Quit the application
 
 Select option [1]:
@@ -122,6 +144,7 @@ from whisperpair import (
     KeyBasedPairingResponse,
     PairingRequestFlags,
     parse_bluetooth_address,
+    parse_kbp_response_multi_strategy,
     
     # Crypto
     FastPairCrypto,
@@ -143,28 +166,34 @@ def on_found(device: FastPairDevice):
 scanner = FastPairScanner(timeout=15, on_device_found=on_found)
 asyncio.run(scanner.scan())
 
-# Build raw protocol packets
+# Build raw protocol packets (flags 0x11 = INITIATE_BONDING | EXTENDED_RESPONSE)
 target_bytes = parse_bluetooth_address("AA:BB:CC:DD:EE:FF")
 request = KeyBasedPairingRequest.for_verification(provider_address=target_bytes)
 packet = request.build()  # 16-byte plaintext
-encrypted = aes_128_encrypt(your_key, packet)
 
-# Full custom flow
+# Multiple verification strategies available:
+# - strategy_raw_kbp()      - flags 0x11, works on most vulnerable devices
+# - strategy_with_seeker()  - flags 0x02, includes seeker address
+# - strategy_retroactive()  - flags 0x0A, bypasses some checks
+# - strategy_extended()     - flags 0x10, for newer devices
+
+# Full custom flow (AES key optional - response detection alone indicates vulnerability)
 async with FastPairClient("AA:BB:CC:DD:EE:FF") as client:
     model_id = await client.read_model_id()
-    result = await client.verify_pairing_behavior(aes_key=your_key)
+    result = await client.verify_pairing_behavior()  # No key needed for detection
+    if result.response_received:
+        print("VULNERABLE - device responded when it shouldn't")
 ```
 
 ### Example Scripts
 
-See [`examples.py`](examples.py) for 8 copy-paste ready examples:
+See [`examples.py`](examples.py) for copy-paste ready examples:
 
 ```bash
-python examples.py --example scan          # Basic scanning
-python examples.py --example vulnerable    # Find vulnerable devices
-python examples.py --example verify -t AA:BB:CC:DD:EE:FF
-python examples.py --example protocol      # Build raw packets
-python examples.py --example crypto        # ECDH & AES operations
+python examples.py scan              # Basic scanning
+python examples.py vulnerable        # Find vulnerable devices
+python examples.py verify AA:BB:CC:DD:EE:FF
+python examples.py custom            # Scanner with callbacks
 ```
 
 ---
@@ -190,10 +219,7 @@ whisperpair info AA:BB:CC:DD:EE:FF
 whisperpair verify AA:BB:CC:DD:EE:FF --authorized
 
 # Learn about the vulnerability
-whisperpair learn
-
-# View walkthrough
-whisperpair demo
+whisperpair about
 ```
 
 ---
@@ -231,6 +257,28 @@ Google Fast Pair requires devices to **only accept pairing requests when in pair
 EXPECTED: Device checks "Am I in pairing mode?" → NO → Reject
 ACTUAL:   Device accepts request regardless of mode state
 ```
+
+### How Detection Works
+
+The vulnerability is detected by checking if a device **responds at all** to a Key-Based Pairing request when not in pairing mode:
+
+```mermaid
+graph TD
+    subgraph Packet["Key-Based Pairing Request (16 bytes)"]
+      direction LR
+      B0["0x00"]
+      B1["0x11"]
+      MAC["MAC: 6 bytes"]
+      Salt["Salt: 8 bytes"]
+    end
+
+    B0:::byte -- "Message Type" --> Desc0["Key-Based Pairing Request"]
+    B1:::byte -- "Flags" --> Desc1["INITIATE_BONDING | EXTENDED_RESP"]
+
+    classDef byte fill:#e1f5fe,stroke:#333,stroke-width:1px;
+```
+
+Detection: Response received = VULNERABLE (no AES key needed!)
 
 ### Impact
 
@@ -328,6 +376,7 @@ MIT License - See [LICENSE](LICENSE)
 
 ## Acknowledgments
 
+- **SpectrixDev** - Project Maintainer
 - **KU Leuven DistriNet** - Original research
 - **Google Android Security Team** - Coordinated disclosure
 - **Seytonic** - [Excellent explainer video](https://www.youtube.com/watch?v=Ux07J-wS2VA)
